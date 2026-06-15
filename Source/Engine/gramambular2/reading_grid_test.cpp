@@ -166,6 +166,34 @@ class MockLM : public LanguageModel {
   bool hasUnigrams(const std::string&) override { return true; }
 };
 
+class SimpleBigramLM : public LanguageModel {
+ public:
+  using BigramKey = std::pair<std::string, std::string>;
+
+  std::vector<Unigram> getUnigrams(const std::string& reading) override {
+    const auto found = unigrams.find(reading);
+    return found == unigrams.end() ? std::vector<Unigram>() : found->second;
+  }
+
+  bool hasUnigrams(const std::string& reading) override {
+    return unigrams.find(reading) != unigrams.end();
+  }
+
+  std::vector<Bigram> getBigrams(const std::string& previousReading,
+                                 const std::string& currentReading) override {
+    const auto found = bigrams.find({previousReading, currentReading});
+    return found == bigrams.end() ? std::vector<Bigram>() : found->second;
+  }
+
+  Unigram beginningOfSentence() const override { return bos; }
+  Unigram endOfSentence() const override { return eos; }
+
+  std::map<std::string, std::vector<Unigram>> unigrams;
+  std::map<BigramKey, std::vector<Bigram>> bigrams;
+  Unigram bos;
+  Unigram eos;
+};
+
 static bool Contains(const std::vector<ReadingGrid::Candidate>& candidates,
                      const std::string& str) {
   return std::any_of(candidates.cbegin(), candidates.cend(),
@@ -247,6 +275,60 @@ TEST(ReadingGridTest, ScoreRankedLanguageModel) {
   ASSERT_EQ(unigrams[1].score(), -5);
   ASSERT_EQ(unigrams[2].value(), "lowest");
   ASSERT_EQ(unigrams[2].score(), -10);
+}
+
+TEST(ReadingGridTest, BigramCanOverrideUnigramPath) {
+  auto lm = std::make_shared<SimpleBigramLM>();
+  lm->unigrams["a"] = {LanguageModel::Unigram("alpha", -2),
+                       LanguageModel::Unigram("alternate", -3)};
+  lm->bigrams[{LanguageModel::kBeginningOfSentenceReading, "a"}] = {
+      LanguageModel::Bigram("", "alternate", -0.5)};
+
+  ReadingGrid grid(lm);
+  ASSERT_TRUE(grid.insertReading("a"));
+  ASSERT_EQ(grid.walk().valuesAsStrings(),
+            std::vector<std::string>({"alternate"}));
+}
+
+TEST(ReadingGridTest, BigramFallbackUsesPreviousUnigramBackoff) {
+  auto lm = std::make_shared<SimpleBigramLM>();
+  lm->unigrams["a"] = {LanguageModel::Unigram("alpha", -1, "", -10)};
+  lm->unigrams["b"] = {LanguageModel::Unigram("beta", -1)};
+  lm->unigrams["a-b"] = {LanguageModel::Unigram("phrase", -5)};
+
+  ReadingGrid grid(lm);
+  ASSERT_TRUE(grid.insertReading("a"));
+  ASSERT_TRUE(grid.insertReading("b"));
+  ASSERT_EQ(grid.walk().valuesAsStrings(),
+            std::vector<std::string>({"phrase"}));
+}
+
+TEST(ReadingGridTest, BigramWalkIncludesEndOfSentenceTransition) {
+  auto lm = std::make_shared<SimpleBigramLM>();
+  lm->unigrams["a"] = {LanguageModel::Unigram("alpha", -1)};
+  lm->unigrams["b"] = {LanguageModel::Unigram("beta", -1)};
+  lm->unigrams["a-b"] = {LanguageModel::Unigram("phrase", -1.5)};
+  lm->bigrams[{"a-b", LanguageModel::kEndOfSentenceReading}] = {
+      LanguageModel::Bigram("phrase", "", 0)};
+
+  ReadingGrid grid(lm);
+  ASSERT_TRUE(grid.insertReading("a"));
+  ASSERT_TRUE(grid.insertReading("b"));
+  ASSERT_EQ(grid.walk().valuesAsStrings(),
+            std::vector<std::string>({"phrase"}));
+}
+
+TEST(ReadingGridTest, OverrideWinsAgainstBigram) {
+  auto lm = std::make_shared<SimpleBigramLM>();
+  lm->unigrams["a"] = {LanguageModel::Unigram("alpha", -1),
+                       LanguageModel::Unigram("alternate", -2)};
+  lm->bigrams[{LanguageModel::kBeginningOfSentenceReading, "a"}] = {
+      LanguageModel::Bigram("", "alternate", -0.1)};
+
+  ReadingGrid grid(lm);
+  ASSERT_TRUE(grid.insertReading("a"));
+  ASSERT_TRUE(grid.overrideCandidate(0, "alpha"));
+  ASSERT_EQ(grid.walk().valuesAsStrings(), std::vector<std::string>({"alpha"}));
 }
 
 TEST(ReadingGridTest, BasicOperations) {

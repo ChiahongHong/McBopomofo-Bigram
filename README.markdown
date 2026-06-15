@@ -1,28 +1,24 @@
-# OpenVanilla McBopomofo 小麥注音輸入法
+# McBopomofo Bigram
 
-## 系統需求
+本專案嘗試為 McBopomofo 小麥注音加入 Bigram 的支援，單純是筆者實作 Bigram 演算法的個人專案，所以：
 
-小麥注音輸入法可以在 macOS 10.15 以上版本運作。如果您要自行編譯小麥注音輸入法，或參與開發，您需要：
+- 沒有預先編譯好的版本可供下載
+- 無法提出 Issue 或 PR
+- 不提供 Bigram 詞頻資料
 
-- macOS 14.7 以上版本
-- Xcode 15.3 以上版本
-- Python 3.9 (可使用 Xcode 安裝後內附的，或是使用 homebrew 等方式安裝)
+## Bigram
 
-## 開發流程
+### 詞頻資料庫
 
-用 Xcode 開啟 `McBopomofo.xcodeproj`，選 "McBopomofo Installer" target，build 完之後直接執行該安裝程式，就可以安裝小麥注音。
+- `McBopomofo/Source/Data/data-bigram.txt` 僅含範例內容，因隱私問題恕無法提供筆者自用版本。
+- Bigram 檔案格式等詳細資訊請參閱 [Bigram Language Model](Source/Data/BigramLanguageModel.md)。
 
-第一次安裝完，日後程式碼或詞庫有任何修改，只要重複上述流程，再次安裝小麥注音即可。
+### 斷詞與詞頻分析
 
-要注意的是 macOS 可能會限制同一次 login session 能 kill 同一個輸入法 process 的次數（安裝程式透過 kill input method process 來讓新版的輸入法生效）。如果安裝若干次後，發現程式修改的結果並沒有出現，或甚至輸入法已無法再選用，只要登出目前帳號再重新登入即可。
+您可以透過中研院開發的中文斷詞系統，蒐集您平時自己寫過的文章、通訊軟體聊天等內容，進行斷詞與詞頻分析，以產生屬於您自己的 `data-bigram.txt`：
 
-## 社群公約
-
-歡迎小麥注音用戶回報問題與指教，也歡迎大家參與小麥注音開發。
-
-首先，請參考我們在「[常見問題](https://github.com/openvanilla/McBopomofo/wiki/常見問題)」中所提「[我可以怎麼參與小麥注音？](https://github.com/openvanilla/McBopomofo/wiki/常見問題#我可以怎麼參與小麥注音)」一節的說明。
-
-我們採用了 GitHub 的[通用社群公約](https://github.com/openvanilla/McBopomofo/blob/master/CODE_OF_CONDUCT.md)。公約的中文版請參考[這裡的翻譯](https://www.contributor-covenant.org/zh-tw/version/1/4/code-of-conduct/)。
+- [CKIP CoreNLP](https://github.com/ckiplab/ckipnlp)
+- [CKIP Transformers](https://github.com/ckiplab/ckip-transformers)
 
 ## 軟體授權
 

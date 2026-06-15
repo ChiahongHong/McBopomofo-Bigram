@@ -87,6 +87,27 @@ TEST(McBopomofoLMTest, PrimaryLanguageModel) {
   EXPECT_LT(unigrams[0].score(), 0);
 }
 
+TEST(McBopomofoLMTest, OptionalBigramLanguageModel) {
+  McBopomofoLM lm;
+  constexpr char kBigramData[] =
+      "# format org.openvanilla.mcbopomofo.sorted\n"
+      "a b alpha beta -0.25\n";
+  auto db =
+      std::make_unique<ParselessPhraseDB>(kBigramData, sizeof(kBigramData));
+  lm.loadBigramLanguageModel(std::move(db));
+
+  auto results = lm.getBigrams("a", "b");
+  ASSERT_EQ(results.size(), 1);
+  EXPECT_EQ(results[0].previousValue(), "alpha");
+  EXPECT_EQ(results[0].currentValue(), "beta");
+}
+
+TEST(McBopomofoLMTest, MissingBigramLanguageModelIsNonFatal) {
+  McBopomofoLM lm;
+  lm.loadBigramLanguageModel(nullptr);
+  EXPECT_TRUE(lm.getBigrams("a", "b").empty());
+}
+
 TEST(McBopomofoLMTest, AssociatedPhrasesV2) {
   McBopomofoLM lm;
   auto db = std::make_unique<ParselessPhraseDB>(

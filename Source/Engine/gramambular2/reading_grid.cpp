@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <chrono>
 #include <limits>
+#include <map>
 #include <memory>
 #include <stack>
 #include <string>
@@ -140,24 +141,60 @@ ReadingGrid::WalkResult ReadingGrid::walk() {
   // Defines a state in the DP table. This structure tracks the maximum
   // accumulated score and the back-pointer required for path reconstruction in
   // the Viterbi algorithm.
+  // Bigram-aware states also track the selected ending unigram and its backoff.
   struct State {
     size_t fromIndex = 0;
+    size_t fromStateIndex = 0;
     ReadingGrid::NodePtr fromNode = nullptr;
+    std::string endingReading;
+    std::string endingValue;
+    std::string selectedValue;
+    double endingBackoff = 0;
     double maxScore = -std::numeric_limits<double>::infinity();
   };
 
+  auto rawValue = [](const LanguageModel::Unigram& unigram) {
+    return unigram.rawValue().empty() ? unigram.value() : unigram.rawValue();
+  };
+
+  auto findState = [](std::vector<State>& states, const std::string& reading,
+                      const std::string& value) {
+    return std::find_if(states.begin(), states.end(), [&](const State& state) {
+      return state.endingReading == reading && state.endingValue == value;
+    });
+  };
+
+  using BigramKey = std::pair<std::string, std::string>;
+  std::map<BigramKey, std::vector<LanguageModel::Bigram>> bigramCache;
+  auto getBigrams = [&](const std::string& previousReading,
+                        const std::string& currentReading)
+      -> const std::vector<LanguageModel::Bigram>& {
+    BigramKey key{previousReading, currentReading};
+    auto found = bigramCache.find(key);
+    if (found == bigramCache.end()) {
+      found = bigramCache
+                  .emplace(std::move(key),
+                           lm_.getBigrams(previousReading, currentReading))
+                  .first;
+    }
+    return found->second;
+  };
+
   const size_t readingLen = readings_.size();
-  std::vector<State> viterbi(readingLen + 1);
-  viterbi[0].maxScore = 0.0;
+  std::vector<std::vector<State>> viterbi(readingLen + 1);
+  LanguageModel::Unigram bos = lm_.beginningOfSentence();
+  viterbi[0].push_back(State{0, 0, nullptr,
+                             LanguageModel::kBeginningOfSentenceReading,
+                             rawValue(bos), rawValue(bos), bos.backoff(), 0});
 
   // Iterate through the grid and compute the maximum accumulated score for each
   // reachable position. Since the grid is a lattice where edges only point
   // forward, processing nodes in index order is equivalent to processing them
   // in topological order.
   size_t reachableStates = 0;
-  size_t evaluatedEdges = 0;
+  size_t evaluatedTransitions = 0;
   for (size_t i = 0; i < readingLen; ++i) {
-    ++reachableStates;
+    reachableStates += viterbi[i].size();
 
     const ReadingGrid::Span& span = spans_[i];
     const size_t maxSpanLen = span.maxLength();
@@ -167,33 +204,110 @@ ReadingGrid::WalkResult ReadingGrid::walk() {
       if (node == nullptr) {
         continue;
       }
-      ++evaluatedEdges;
+      for (size_t stateIndex = 0; stateIndex < viterbi[i].size();
+           ++stateIndex) {
+        const State& source = viterbi[i][stateIndex];
+        ++evaluatedTransitions;
 
-      // Performs a relaxation on a transition. This updates the destination
-      // state if the path through the current node yields a higher score than
-      // the previously known best path. This is the core operation of the
-      // Viterbi algorithm, adapted for finding the maximum likelihood path.
-      double score = viterbi[i].maxScore + node->score();
-      State& target = viterbi[i + spanLen];
-      if (score > target.maxScore) {
-        target.maxScore = score;
-        target.fromNode = node;
-        target.fromIndex = i;
+        // Performs a relaxation on a transition. This updates the destination
+        // state if the path through the current node yields a higher score than
+        // the previously known best path. This is the core operation of the
+        // Viterbi algorithm, adapted for finding the maximum likelihood path.
+        LanguageModel::Unigram selected = node->currentUnigram();
+        double transitionScore = node->score();
+
+        if (!node->isOverridden()) {
+          selected = node->unigrams().front();
+          transitionScore = source.endingBackoff + selected.score();
+
+          double bestBigramScore = -std::numeric_limits<double>::infinity();
+          LanguageModel::Unigram bestBigramUnigram;
+          for (const LanguageModel::Bigram& bigram :
+               getBigrams(source.endingReading, node->reading())) {
+            if (bigram.previousValue() != source.endingValue ||
+                bigram.score() <= bestBigramScore) {
+              continue;
+            }
+            auto matchingUnigram = std::find_if(
+                node->unigrams().begin(), node->unigrams().end(),
+                [&](const LanguageModel::Unigram& unigram) {
+                  return rawValue(unigram) == bigram.currentValue();
+                });
+            if (matchingUnigram != node->unigrams().end()) {
+              bestBigramUnigram = *matchingUnigram;
+              bestBigramScore = bigram.score();
+            }
+          }
+          if (bestBigramScore > transitionScore) {
+            selected = std::move(bestBigramUnigram);
+            transitionScore = bestBigramScore;
+          }
+        }
+
+        std::string currentRawValue = rawValue(selected);
+        double score = source.maxScore + transitionScore;
+        std::vector<State>& targetStates = viterbi[i + spanLen];
+        auto target = findState(targetStates, node->reading(), currentRawValue);
+        if (target == targetStates.end()) {
+          targetStates.push_back(State{i, stateIndex, node, node->reading(),
+                                       currentRawValue, currentRawValue,
+                                       selected.backoff(), score});
+        } else if (score > target->maxScore) {
+          target->fromIndex = i;
+          target->fromStateIndex = stateIndex;
+          target->fromNode = node;
+          target->selectedValue = currentRawValue;
+          target->endingBackoff = selected.backoff();
+          target->maxScore = score;
+        }
       }
     }
   }
   // Vertices are the reachable states
   // Edges are the candidate word transitions
   result.vertices = reachableStates;
-  result.edges = evaluatedEdges;
+  result.edges = evaluatedTransitions;
+
+  if (viterbi[readingLen].empty()) {
+    return result;
+  }
+
+  LanguageModel::Unigram eos = lm_.endOfSentence();
+  std::string eosValue = rawValue(eos);
+  double bestFinalScore = -std::numeric_limits<double>::infinity();
+  size_t bestFinalStateIndex = 0;
+  for (size_t stateIndex = 0; stateIndex < viterbi[readingLen].size();
+       ++stateIndex) {
+    const State& state = viterbi[readingLen][stateIndex];
+    double fallbackScore = state.endingBackoff + eos.score();
+    double bigramScore = -std::numeric_limits<double>::infinity();
+    for (const LanguageModel::Bigram& bigram : getBigrams(
+             state.endingReading, LanguageModel::kEndOfSentenceReading)) {
+      if (bigram.previousValue() == state.endingValue &&
+          bigram.currentValue() == eosValue) {
+        bigramScore = std::max(bigramScore, bigram.score());
+      }
+    }
+    double finalScore =
+        state.maxScore +
+        (bigramScore > fallbackScore ? bigramScore : fallbackScore);
+    if (finalScore > bestFinalScore) {
+      bestFinalScore = finalScore;
+      bestFinalStateIndex = stateIndex;
+    }
+  }
 
   // Reconstruct the most likely path by tracing back from the end of the grid
   // to the root using the back-pointers
   size_t totalReadingLen = 0;
-  for (size_t curr = readingLen; curr > 0; curr = viterbi[curr].fromIndex) {
-    assert(viterbi[curr].fromNode != nullptr);
-    totalReadingLen += viterbi[curr].fromNode->spanningLength();
-    result.nodes.emplace_back(std::move(viterbi[curr].fromNode));
+  for (size_t curr = readingLen, stateIndex = bestFinalStateIndex; curr > 0;) {
+    State& state = viterbi[curr][stateIndex];
+    assert(state.fromNode != nullptr);
+    state.fromNode->selectUnigram(state.selectedValue);
+    totalReadingLen += state.fromNode->spanningLength();
+    result.nodes.emplace_back(state.fromNode);
+    stateIndex = state.fromStateIndex;
+    curr = state.fromIndex;
   }
   std::reverse(result.nodes.begin(), result.nodes.end());
   assert(totalReadingLen == readingLen);
@@ -468,6 +582,18 @@ void ReadingGrid::Node::reset() {
   overrideType_ = OverrideType::kNone;
 }
 
+bool ReadingGrid::Node::selectUnigram(const std::string& rawValue) {
+  for (auto it = unigrams_.begin(), end = unigrams_.end(); it != end; ++it) {
+    const std::string& currentRawValue =
+        it->rawValue().empty() ? it->value() : it->rawValue();
+    if (rawValue == currentRawValue) {
+      unigramIter_ = it;
+      return true;
+    }
+  }
+  return false;
+}
+
 bool ReadingGrid::Node::selectOverrideUnigram(
     const std::string& value, ReadingGrid::Node::OverrideType type) {
   assert(type != ReadingGrid::Node::OverrideType::kNone);
@@ -594,6 +720,22 @@ ReadingGrid::ScoreRankedLanguageModel::getUnigrams(const std::string& reading) {
 bool ReadingGrid::ScoreRankedLanguageModel::hasUnigrams(
     const std::string& reading) {
   return lm_->hasUnigrams(reading);
+}
+
+std::vector<LanguageModel::Bigram>
+ReadingGrid::ScoreRankedLanguageModel::getBigrams(
+    const std::string& previousReading, const std::string& currentReading) {
+  return lm_->getBigrams(previousReading, currentReading);
+}
+
+LanguageModel::Unigram
+ReadingGrid::ScoreRankedLanguageModel::beginningOfSentence() const {
+  return lm_->beginningOfSentence();
+}
+
+LanguageModel::Unigram ReadingGrid::ScoreRankedLanguageModel::endOfSentence()
+    const {
+  return lm_->endOfSentence();
 }
 
 }  // namespace Formosa::Gramambular2

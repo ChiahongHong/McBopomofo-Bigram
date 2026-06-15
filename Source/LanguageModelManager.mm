@@ -25,8 +25,8 @@
 #import "LanguageModelManager+Privates.h"
 #import "McBopomofo-Swift.h"
 
-#include "UTF8Helper.h"
 #include "AssociatedPhrasesV2.h"
+#include "UTF8Helper.h"
 
 @import OpenCCBridge;
 
@@ -52,6 +52,13 @@ static void LTLoadLanguageModelFile(NSString *filenameWithoutExtension, McBopomo
     Class cls = NSClassFromString(@"McBopomofoInputMethodController");
     NSString *dataPath = [[NSBundle bundleForClass:cls] pathForResource:filenameWithoutExtension ofType:@"txt"];
     lm.loadLanguageModel(dataPath.UTF8String);
+}
+
+static void LTLoadBigramLanguageModelFile(NSString *filenameWithoutExtension, McBopomofo::McBopomofoLM& lm)
+{
+    Class cls = NSClassFromString(@"McBopomofoInputMethodController");
+    NSString *dataPath = [[NSBundle bundleForClass:cls] pathForResource:filenameWithoutExtension ofType:@"txt"];
+    lm.loadBigramLanguageModel(dataPath.UTF8String);
 }
 
 static void LTLoadAssociatedPhrases(McBopomofo::McBopomofoLM& lm)
@@ -87,6 +94,7 @@ static void LTLoadVariantAnnotatorData()
 {
     if (!gLanguageModelMcBopomofo.isDataModelLoaded()) {
         LTLoadLanguageModelFile(@"data", gLanguageModelMcBopomofo);
+        LTLoadBigramLanguageModelFile(@"data-bigram", gLanguageModelMcBopomofo);
     }
     if (!gLanguageModelMcBopomofo.isAssociatedPhrasesV2Loaded()) {
         LTLoadAssociatedPhrases(gLanguageModelMcBopomofo);
@@ -108,6 +116,7 @@ static void LTLoadVariantAnnotatorData()
     if ([mode isEqualToString:InputModeBopomofo]) {
         if (!gLanguageModelMcBopomofo.isDataModelLoaded()) {
             LTLoadLanguageModelFile(@"data", gLanguageModelMcBopomofo);
+            LTLoadBigramLanguageModelFile(@"data-bigram", gLanguageModelMcBopomofo);
         }
         if (!gLanguageModelMcBopomofo.isAssociatedPhrasesV2Loaded()) {
             LTLoadAssociatedPhrases(gLanguageModelMcBopomofo);
@@ -503,9 +512,8 @@ static void LTLoadVariantAnnotatorData()
     std::vector<std::string> readings = McBopomofo::AssociatedPhrasesV2::SplitReadings(readingString);
 
     McBopomofo::VariantAnnotator::CombinedResult result = LanguageModelManager.variantAnnotator->annotate(characters,
-                                                                                                          readings);
+        readings);
     return [[NSString alloc] initWithUTF8String:result.annotatedString.c_str()];
 }
-
 
 @end

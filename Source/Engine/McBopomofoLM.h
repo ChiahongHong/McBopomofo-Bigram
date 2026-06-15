@@ -33,6 +33,7 @@
 #include <vector>
 
 #include "AssociatedPhrasesV2.h"
+#include "ParselessBigramLM.h"
 #include "ParselessLM.h"
 #include "PhraseReplacementMap.h"
 #include "UserPhrasesLM.h"
@@ -68,6 +69,7 @@ class McBopomofoLM : public Formosa::Gramambular2::LanguageModel {
 
   // Loads (or reloads, if already loaded) the primary language model data file.
   void loadLanguageModel(const char* languageModelDataPath);
+  void loadBigramLanguageModel(const char* bigramLanguageModelDataPath);
 
   bool isDataModelLoaded() const;
 
@@ -92,6 +94,10 @@ class McBopomofoLM : public Formosa::Gramambular2::LanguageModel {
 
   bool hasUnigrams(const std::string& key) override;
 
+  std::vector<Formosa::Gramambular2::LanguageModel::Bigram> getBigrams(
+      const std::string& previousReading,
+      const std::string& currentReading) override;
+
   std::string getReading(const std::string& value) const;
 
   std::vector<AssociatedPhrasesV2::Phrase> findAssociatedPhrasesV2(
@@ -112,6 +118,7 @@ class McBopomofoLM : public Formosa::Gramambular2::LanguageModel {
 
   // Methods to allow loading in-memory data for testing purposes.
   void loadLanguageModel(std::unique_ptr<ParselessPhraseDB> db);
+  void loadBigramLanguageModel(std::unique_ptr<ParselessPhraseDB> db);
   void loadAssociatedPhrasesV2(std::unique_ptr<ParselessPhraseDB> db);
   void loadUserPhrases(const char* data, size_t length);
   void loadExcludedPhrases(const char* data, size_t length);
@@ -155,6 +162,7 @@ class McBopomofoLM : public Formosa::Gramambular2::LanguageModel {
       std::unordered_set<std::string>& insertedValues) const;
 
   ParselessLM languageModel_;
+  ParselessBigramLM bigramLanguageModel_;
   UserPhrasesLM userPhrases_;
   UserPhrasesLM excludedPhrases_;
   PhraseReplacementMap phraseReplacement_;

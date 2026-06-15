@@ -38,7 +38,7 @@ constexpr char kSample[] = R"(
 ㄅㄚ 吧 -3.59800309
 ㄅㄚ 巴 -3.80233706
 ㄅㄚ-ㄅㄞˇ 八百 -4.67026409
-ㄅㄚ-ㄅㄞˇ 捌佰 -7.26686119
+ㄅㄚ-ㄅㄞˇ 捌佰 -7.26686119 -0.125
 ㄅㄚ˙ 吧 -3.59800309
 )";
 
@@ -80,6 +80,7 @@ TEST(ParselessLMTest, ReturnsResults) {
   EXPECT_NEAR(unigrams[0].score(), -4.67026409, 0.00000001);
   EXPECT_EQ(unigrams[1].value(), "捌佰");
   EXPECT_NEAR(unigrams[1].score(), -7.26686119, 0.00000001);
+  EXPECT_NEAR(unigrams[1].backoff(), -0.125, 0.00000001);
 
   std::vector<ParselessLM::FoundReading> readings = lm.getReadings("吧");
   EXPECT_EQ(readings.size(), 2);

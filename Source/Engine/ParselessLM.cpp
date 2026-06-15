@@ -71,6 +71,7 @@ ParselessLM::getUnigrams(const std::string& key) {
   for (const auto& row : db_->findRows(key + " ")) {
     std::string value;
     double score = 0;
+    double backoff = 0;
 
     // Move ahead until we encounter the first space. This is the key.
     const auto* it = row.begin();
@@ -80,7 +81,8 @@ ParselessLM::getUnigrams(const std::string& key) {
 
     // The key is std::string(row.begin(), it), which we don't need.
 
-    // Read past the space.
+    // Read past the space. The remainder, if it exists, is the score.
+    // A following field, when present, is the optional backoff.
     if (it != row.end()) {
       ++it;
     }
@@ -97,15 +99,27 @@ ParselessLM::getUnigrams(const std::string& key) {
       value = std::string(value_begin, it);
     }
 
-    // Read past the space. The remainder, if it exists, is the score.
+    // Read past the space.
     if (it != row.end()) {
       ++it;
     }
 
     if (it != row.end()) {
-      score = std::stod(std::string(it, row.end()));
+      const auto* scoreBegin = it;
+      while (it != row.end() && *it != ' ') {
+        ++it;
+      }
+      score = std::stod(std::string(scoreBegin, it));
     }
-    results.emplace_back(std::move(value), score);
+
+    if (it != row.end()) {
+      ++it;
+    }
+
+    if (it != row.end()) {
+      backoff = std::stod(std::string(it, row.end()));
+    }
+    results.emplace_back(std::move(value), score, "", backoff);
   }
   return results;
 }

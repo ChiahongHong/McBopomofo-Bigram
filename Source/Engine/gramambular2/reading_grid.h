@@ -130,6 +130,8 @@ class ReadingGrid {
 
     void reset();
 
+    bool selectUnigram(const std::string& rawValue);
+
     bool selectOverrideUnigram(const std::string& value, OverrideType type);
 
     // A sufficiently high score to cause the walk to go through an overriding
@@ -233,6 +235,10 @@ class ReadingGrid {
     }
     std::vector<Unigram> getUnigrams(const std::string& reading) override;
     bool hasUnigrams(const std::string& reading) override;
+    std::vector<Bigram> getBigrams(const std::string& previousReading,
+                                   const std::string& currentReading) override;
+    Unigram beginningOfSentence() const override;
+    Unigram endOfSentence() const override;
 
    protected:
     std::shared_ptr<LanguageModel> lm_;

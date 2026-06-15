@@ -45,6 +45,14 @@ void McBopomofoLM::loadLanguageModel(const char* languageModelDataPath) {
   }
 }
 
+void McBopomofoLM::loadBigramLanguageModel(
+    const char* bigramLanguageModelDataPath) {
+  bigramLanguageModel_.close();
+  if (bigramLanguageModelDataPath) {
+    bigramLanguageModel_.open(bigramLanguageModelDataPath);
+  }
+}
+
 bool McBopomofoLM::isDataModelLoaded() const {
   return languageModel_.isLoaded();
 }
@@ -230,6 +238,12 @@ bool McBopomofoLM::hasUnigrams(const std::string& key) {
   return !getUnigrams(key).empty();
 }
 
+std::vector<Formosa::Gramambular2::LanguageModel::Bigram>
+McBopomofoLM::getBigrams(const std::string& previousReading,
+                         const std::string& currentReading) {
+  return bigramLanguageModel_.getBigrams(previousReading, currentReading);
+}
+
 std::string McBopomofoLM::getReading(const std::string& value) const {
   std::vector<ParselessLM::FoundReading> foundReadings =
       languageModel_.getReadings(value);
@@ -337,6 +351,12 @@ McBopomofoLM::filterAndTransformUnigrams(
 void McBopomofoLM::loadLanguageModel(std::unique_ptr<ParselessPhraseDB> db) {
   languageModel_.close();
   languageModel_.open(std::move(db));
+}
+
+void McBopomofoLM::loadBigramLanguageModel(
+    std::unique_ptr<ParselessPhraseDB> db) {
+  bigramLanguageModel_.close();
+  bigramLanguageModel_.open(std::move(db));
 }
 
 void McBopomofoLM::loadAssociatedPhrasesV2(

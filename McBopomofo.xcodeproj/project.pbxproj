@@ -40,6 +40,9 @@
 		6ADF5B192BA513E000577D98 /* AssociatedPhrasesV2.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6ADF5B132BA513E000577D98 /* AssociatedPhrasesV2.cpp */; };
 		6ADF5B1A2BA513E000577D98 /* MemoryMappedFile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6ADF5B152BA513E000577D98 /* MemoryMappedFile.cpp */; };
 		6ADF5B1B2BA513E000577D98 /* UTF8Helper.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6ADF5B162BA513E000577D98 /* UTF8Helper.cpp */; };
+		6FE3F0E82473AD980661CCA6 /* ParselessBigramLM.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8D4F84F33B20652D680A00AD /* ParselessBigramLM.cpp */; };
+		8C2739F8B5124549BA3EA85A /* data-bigram.txt in Resources */ = {isa = PBXBuildFile; fileRef = 1985E06958D8E928F7970FCC /* data-bigram.txt */; };
+		82823E5E6A30B1DE6F31DC14 /* data-bigram.txt in Resources */ = {isa = PBXBuildFile; fileRef = 1985E06958D8E928F7970FCC /* data-bigram.txt */; };
 		6AE210B215FC63CC003659FE /* PlainBopomofo.tiff in Resources */ = {isa = PBXBuildFile; fileRef = 6AE210B015FC63CC003659FE /* PlainBopomofo.tiff */; };
 		6AE210B315FC63CC003659FE /* PlainBopomofo@2x.tiff in Resources */ = {isa = PBXBuildFile; fileRef = 6AE210B115FC63CC003659FE /* PlainBopomofo@2x.tiff */; };
 		6AFF97F2253B299E007F1C49 /* NonModalAlertWindowController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 6AFF97F0253B299E007F1C49 /* NonModalAlertWindowController.xib */; };
@@ -185,6 +188,9 @@
 		6ADF5B162BA513E000577D98 /* UTF8Helper.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UTF8Helper.cpp; sourceTree = "<group>"; };
 		6ADF5B172BA513E000577D98 /* UTF8Helper.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UTF8Helper.h; sourceTree = "<group>"; };
 		6ADF5B182BA513E000577D98 /* AssociatedPhrasesV2.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AssociatedPhrasesV2.h; sourceTree = "<group>"; };
+		8D4F84F33B20652D680A00AD /* ParselessBigramLM.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ParselessBigramLM.cpp; sourceTree = "<group>"; };
+		E74798B7AA2AAE3782D61D97 /* ParselessBigramLM.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ParselessBigramLM.h; sourceTree = "<group>"; };
+		1985E06958D8E928F7970FCC /* data-bigram.txt */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "data-bigram.txt"; sourceTree = "<group>"; };
 		6AE210B015FC63CC003659FE /* PlainBopomofo.tiff */ = {isa = PBXFileReference; lastKnownFileType = image.tiff; path = PlainBopomofo.tiff; sourceTree = "<group>"; };
 		6AE210B115FC63CC003659FE /* PlainBopomofo@2x.tiff */ = {isa = PBXFileReference; lastKnownFileType = image.tiff; path = "PlainBopomofo@2x.tiff"; sourceTree = "<group>"; };
 		6AFF97F0253B299E007F1C49 /* NonModalAlertWindowController.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = NonModalAlertWindowController.xib; sourceTree = "<group>"; };
@@ -379,6 +385,8 @@
 				D41355DA278E6D17005E5CBD /* McBopomofoLM.h */,
 				6ADF5B152BA513E000577D98 /* MemoryMappedFile.cpp */,
 				6ADF5B142BA513E000577D98 /* MemoryMappedFile.h */,
+				8D4F84F33B20652D680A00AD /* ParselessBigramLM.cpp */,
+				E74798B7AA2AAE3782D61D97 /* ParselessBigramLM.h */,
 				6ACC3D422793701600F1B140 /* ParselessLM.cpp */,
 				6ACC3D432793701600F1B140 /* ParselessLM.h */,
 				6ACC3D402793701600F1B140 /* ParselessPhraseDB.cpp */,
@@ -432,6 +440,7 @@
 				6A833E4A2F0A0F7F0086AD0C /* bpmfvs-pua.txt */,
 				6A833E4B2F0A0F7F0086AD0C /* bpmfvs-variants.txt */,
 				6A38BBF615FC117A00A8A51F /* data.txt */,
+				1985E06958D8E928F7970FCC /* data-bigram.txt */,
 				6AD7CBC715FE555000691B5B /* data-plain-bpmf.txt */,
 			);
 			path = Data;
@@ -678,6 +687,7 @@
 				6A2E40F6253A69DA00D1AE1D /* Images.xcassets in Resources */,
 				D4E33D8F27A838F0006DB1CF /* InfoPlist.strings in Resources */,
 				6A38BC1515FC117A00A8A51F /* data.txt in Resources */,
+				8C2739F8B5124549BA3EA85A /* data-bigram.txt in Resources */,
 				6A6ED16B2797650A0012872E /* template-phrases-replacement.txt in Resources */,
 				6AFF97F2253B299E007F1C49 /* NonModalAlertWindowController.xib in Resources */,
 				D4EE675A2B39968900F062DE /* dictionary_service.json in Resources */,
@@ -713,6 +723,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D4E569E527A414CB00AC2CEF /* data.txt in Resources */,
+				82823E5E6A30B1DE6F31DC14 /* data-bigram.txt in Resources */,
 				6A833E4C2F0A0F7F0086AD0C /* bpmfvs-variants.txt in Resources */,
 				6A833E4D2F0A0F7F0086AD0C /* bpmfvs-pua.txt in Resources */,
 				D4EE675B2B399D0200F062DE /* dictionary_service.json in Resources */,
@@ -763,6 +774,7 @@
 				D4314F0D2ED3690F0071DD71 /* NumberInputHelper.swift in Sources */,
 				D4E569DC27A34D0E00AC2CEF /* KeyHandler.mm in Sources */,
 				6A4F5F982879E838008C4307 /* reading_grid.cpp in Sources */,
+				6FE3F0E82473AD980661CCA6 /* ParselessBigramLM.cpp in Sources */,
 				D47F7DD0278C0897002F9DD7 /* NonModalAlertWindowController.swift in Sources */,
 				D456576E279E4F7B00DF6BC9 /* KeyHandlerInput.swift in Sources */,
 				D47F7DCE278BFB57002F9DD7 /* PreferencesWindowController.swift in Sources */,
