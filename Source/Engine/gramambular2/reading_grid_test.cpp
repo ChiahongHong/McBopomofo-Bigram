@@ -303,11 +303,12 @@ TEST(ReadingGridTest, BigramFallbackUsesPreviousUnigramBackoff) {
             std::vector<std::string>({"phrase"}));
 }
 
-TEST(ReadingGridTest, BigramWalkIncludesEndOfSentenceTransition) {
+TEST(ReadingGridTest, BigramWalkDoesNotApplyFinalEndOfSentenceTransition) {
   auto lm = std::make_shared<SimpleBigramLM>();
-  lm->unigrams["a"] = {LanguageModel::Unigram("alpha", -1)};
-  lm->unigrams["b"] = {LanguageModel::Unigram("beta", -1)};
-  lm->unigrams["a-b"] = {LanguageModel::Unigram("phrase", -1.5)};
+  lm->unigrams["a"] = {LanguageModel::Unigram("x", -1, "x", 0)};
+  lm->unigrams["b"] = {LanguageModel::Unigram("y", -1, "y", 0)};
+  lm->unigrams["a-b"] = {LanguageModel::Unigram("phrase", -5, "phrase", 0)};
+  lm->eos = LanguageModel::Unigram("", -10);
   lm->bigrams[{"a-b", LanguageModel::kEndOfSentenceReading}] = {
       LanguageModel::Bigram("phrase", "", 0)};
 
@@ -315,7 +316,7 @@ TEST(ReadingGridTest, BigramWalkIncludesEndOfSentenceTransition) {
   ASSERT_TRUE(grid.insertReading("a"));
   ASSERT_TRUE(grid.insertReading("b"));
   ASSERT_EQ(grid.walk().valuesAsStrings(),
-            std::vector<std::string>({"phrase"}));
+            std::vector<std::string>({"x", "y"}));
 }
 
 TEST(ReadingGridTest, OverrideWinsAgainstBigram) {

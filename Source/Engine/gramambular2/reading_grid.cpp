@@ -272,27 +272,13 @@ ReadingGrid::WalkResult ReadingGrid::walk() {
     return result;
   }
 
-  LanguageModel::Unigram eos = lm_.endOfSentence();
-  std::string eosValue = rawValue(eos);
   double bestFinalScore = -std::numeric_limits<double>::infinity();
   size_t bestFinalStateIndex = 0;
   for (size_t stateIndex = 0; stateIndex < viterbi[readingLen].size();
        ++stateIndex) {
     const State& state = viterbi[readingLen][stateIndex];
-    double fallbackScore = state.endingBackoff + eos.score();
-    double bigramScore = -std::numeric_limits<double>::infinity();
-    for (const LanguageModel::Bigram& bigram : getBigrams(
-             state.endingReading, LanguageModel::kEndOfSentenceReading)) {
-      if (bigram.previousValue() == state.endingValue &&
-          bigram.currentValue() == eosValue) {
-        bigramScore = std::max(bigramScore, bigram.score());
-      }
-    }
-    double finalScore =
-        state.maxScore +
-        (bigramScore > fallbackScore ? bigramScore : fallbackScore);
-    if (finalScore > bestFinalScore) {
-      bestFinalScore = finalScore;
+    if (state.maxScore > bestFinalScore) {
+      bestFinalScore = state.maxScore;
       bestFinalStateIndex = stateIndex;
     }
   }

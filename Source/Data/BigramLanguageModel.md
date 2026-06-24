@@ -46,7 +46,7 @@ An EOS row uses `<EOS>` as `current_reading` and omits `current_value`, so it al
 b <EOS> beta -0.1
 ```
 
-The runtime uses an empty boundary value by default. A BOS bigram therefore matches only when its `current_value` matches the candidate at the beginning of the grid. An EOS bigram matches only when its `previous_value` matches the final candidate.
+The runtime uses an empty boundary value by default. A BOS bigram therefore matches only when its `current_value` matches the candidate at the beginning of the grid. EOS rows remain queryable through `ParselessBigramLM`, but `ReadingGrid::walk()` does not apply a final EOS transition to every completed path.
 
 ## Runtime Behavior
 
@@ -66,23 +66,20 @@ Older three-column rows remain valid and use a backoff of `0`.
 
 ### BOS and EOS Limitations
 
-The input method evaluates the current composing buffer, not a complete document or a reliably detected linguistic sentence. The beginning and end of that buffer are therefore treated as BOS and EOS during every walk:
+The input method evaluates the current composing buffer, not a complete document or a reliably detected linguistic sentence. The beginning of that buffer is treated as BOS during every walk:
 
 - BOS can be applied even when the user is continuing text that was already committed.
-- EOS can be applied while the user is still composing a sentence.
-- Changing the buffer can cause the EOS transition to be evaluated against a different final candidate.
 
-Boundary bigrams can consequently influence candidate ranking before a true sentence boundary is known. Use conservative boundary scores and test them against realistic composing-buffer lengths.
+BOS bigrams can consequently influence candidate ranking before a true sentence boundary is known. Use conservative boundary scores and test them against realistic composing-buffer lengths.
 
-The default BOS unigram has an empty value and a backoff of `0`. The default EOS unigram has an empty value and a score of `0`. These neutral values produce the following fallbacks:
+The default BOS unigram has an empty value and a backoff of `0`. This neutral value produces the following fallbacks:
 
 ```text
 BOS to first candidate: 0 + first_unigram_score
 candidate to candidate: previous_unigram_backoff + current_unigram_score
-last candidate to EOS:  last_unigram_backoff + 0
 ```
 
-If `data-bigram.txt` is missing or cannot be loaded, bigram queries return no results. The neutral BOS backoff and EOS score remain `0`, so the language model continues to operate using the fallback formulas, unigram scores, and any provided backoff.
+If `data-bigram.txt` is missing or cannot be loaded, bigram queries return no results. The neutral BOS backoff remains `0`, so the language model continues to operate using the fallback formulas, unigram scores, and any provided backoff.
 
 ## Scoring Example
 
